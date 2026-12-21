@@ -44,11 +44,8 @@ runs:
 
         echo "Patching avoid_extra_s2idle_wake_attempts.patch"
         FILE="drivers/base/power/wakeup.c"
-        # Check if the function exists
         if grep -q "^void pm_system_wakeup(void)" "$FILE"; then
-            # Check if the line exists inside the function
             if sed -n '/^void pm_system_wakeup(void)/,/^}/p' "$FILE" | grep -q 'suspend_abort_fs_sync();'; then
-                # Remove the line
                 sed -i '/^void pm_system_wakeup(void)/,/^}/{
                     /suspend_abort_fs_sync();/d
                 }' "$FILE"
@@ -71,3 +68,22 @@ runs:
         patch -p1 -F3 --forward < "${{ github.workspace }}/kernel_patches/common/silence_system_logspam.patch"
 
         echo "[+] Other patches applied"
+
+        # Performance defconfig upgrades (safe for GKI 6.12 ABI)
+        FRAG="wild_defconfig.fragment"
+        if [ -f "$FRAG" ]; then
+          sed -i '/^CONFIG_KSU_SUSFS_ENABLE_LOG=/d; /^# CONFIG_KSU_SUSFS_ENABLE_LOG /d' "$FRAG"
+          sed -i '/^CONFIG_ZRAM_DEF_COMP/d; /^# CONFIG_ZRAM_DEF_COMP/d' "$FRAG"
+          sed -i '/^CONFIG_NET_SCH_DEFAULT/d; /^# CONFIG_NET_SCH_DEFAULT/d; /^CONFIG_DEFAULT_FQ/d' "$FRAG"
+          sed -i '/^CONFIG_HZ_/d; /^# CONFIG_HZ_/d' "$FRAG"
+          printf '%s\n' \
+            '# CONFIG_KSU_SUSFS_ENABLE_LOG is not set' \
+            'CONFIG_ZRAM_DEF_COMP_LZ4=y' \
+            '# CONFIG_ZRAM_DEF_COMP_LZORLE is not set' \
+            'CONFIG_ZRAM_DEF_COMP="lz4"' \
+            'CONFIG_NET_SCH_DEFAULT=y' \
+            'CONFIG_DEFAULT_FQ=y' \
+            'CONFIG_HZ_300=y' \
+            '# CONFIG_HZ_250 is not set' >> "$FRAG"
+          echo "[+] Performance config upgrades added to $FRAG"
+        fi
