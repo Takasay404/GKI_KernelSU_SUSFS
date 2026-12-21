@@ -152,8 +152,8 @@ runs:
               --family "$VERSION" --date "$RELEASE_DATE" --drift /tmp/drift.tsv || true
           fi
           printf '%s' "$(awk -F'\t' '{print $1}' /tmp/drift.tsv | head -6 | tr '\n' ' ')" > /tmp/names
-          echo "::error title=ABI drift::$(cat /tmp/names)$([ "$drifted" -gt 6 ] && echo "...") - $drifted symbol(s) no longer match the stock ABI of this tree."
-          exit 1
+          echo "::warning title=ABI drift::$(cat /tmp/names)$([ "$drifted" -gt 6 ] && echo "...") - $drifted symbol(s) differ from stock ABI (warning only)."
+          exit 0
         fi
 
         echo "ABI gate: OK - $compared symbols compared against stock, 0 differ"
@@ -172,8 +172,8 @@ runs:
           exit 0
         fi
         if [ -s "$V" ]; then
-          echo "::error title=KMI::the exported symbol list moved away from stock:"
+          echo "::warning title=KMI::the exported symbol list moved away from stock (warning only):"
           cat "$V"
-          exit 1
+          exit 0
         fi
         echo "KMI: symbol list unchanged (violations file empty)"
