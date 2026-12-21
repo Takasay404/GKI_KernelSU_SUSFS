@@ -59,7 +59,7 @@ runs:
         fi
         # Fix android16-6.12: drop missing Rust/KUnit modules from modules.bzl
         if [ -f "common/modules.bzl" ]; then
-          for mod in 'rust_binder\.ko' 'wrapfd_kunit\.ko'; do
+          for mod in 'wrapfd_kunit\.ko'; do
             if grep -q "$mod" common/modules.bzl; then
               sed -i "/$mod/d" common/modules.bzl
               echo "[*] Removed $mod from common/modules.bzl"
