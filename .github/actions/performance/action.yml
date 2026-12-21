@@ -71,26 +71,51 @@ runs:
 
         # Fix SUSFS v2.4.0 build error when CONFIG_KSU_SUSFS_ENABLE_LOG is disabled:
         # fs/susfs.c calls SUSFS_LOGI_RL() on lines 82 and 153 without a no-op stub.
-        if [ -f "fs/susfs.c" ] && grep -q "SUSFS_LOGI_RL(" "fs/susfs.c"; then
-          sed -i 's/SUSFS_LOGI_RL(/SUSFS_LOGI(/g' "fs/susfs.c"
-          echo "[+] Fixed SUSFS_LOGI_RL -> SUSFS_LOGI in fs/susfs.c"
+        if [ -f "fs/susfs.c" ]; then
+          if grep -q "SUSFS_LOGI_RL(" "fs/susfs.c"; then
+            sed -i 's/SUSFS_LOGI_RL(/SUSFS_LOGI(/g' "fs/susfs.c"
+            echo "[+] Fixed SUSFS_LOGI_RL -> SUSFS_LOGI in fs/susfs.c"
+          else
+            echo "[*] OK: tidak ada SUSFS_LOGI_RL( di fs/susfs.c"
+          fi
+          if grep -n "SUSFS_LOGI_RL(" "fs/susfs.c"; then
+            echo "ERROR: masih ada sisa SUSFS_LOGI_RL( di fs/susfs.c" >&2
+            exit 1
+          fi
+        else
+          echo "::warning title=SUSFS patch::fs/susfs.c belum ditemukan saat performance/action.yml jalan (cek urutan step SuSFS vs performance di workflow)"
         fi
 
         # Performance defconfig upgrades (safe for GKI 6.12 ABI)
         FRAG="wild_defconfig.fragment"
-        if [ -f "$FRAG" ]; then
-          sed -i '/^CONFIG_KSU_SUSFS_ENABLE_LOG=/d; /^# CONFIG_KSU_SUSFS_ENABLE_LOG /d' "$FRAG"
-          sed -i '/^CONFIG_ZRAM_DEF_COMP/d; /^# CONFIG_ZRAM_DEF_COMP/d' "$FRAG"
-          sed -i '/^CONFIG_NET_SCH_DEFAULT/d; /^# CONFIG_NET_SCH_DEFAULT/d; /^CONFIG_DEFAULT_FQ/d' "$FRAG"
-          sed -i '/^CONFIG_HZ_/d; /^# CONFIG_HZ_/d' "$FRAG"
-          printf '%s\n' \
-            '# CONFIG_KSU_SUSFS_ENABLE_LOG is not set' \
-            'CONFIG_ZRAM_DEF_COMP_LZ4=y' \
-            '# CONFIG_ZRAM_DEF_COMP_LZORLE is not set' \
-            'CONFIG_ZRAM_DEF_COMP="lz4"' \
-            'CONFIG_NET_SCH_DEFAULT=y' \
-            'CONFIG_DEFAULT_FQ=y' \
-            'CONFIG_HZ_300=y' \
-            '# CONFIG_HZ_250 is not set' >> "$FRAG"
-          echo "[+] Performance config upgrades added to $FRAG"
+        if [ ! -f "$FRAG" ]; then
+          echo "::warning title=defconfig fragment::$FRAG belum ada saat performance/action.yml jalan — file dibuat baru (pastikan tidak ditimpa dengan '>' di step berikutnya)"
+          touch "$FRAG"
         fi
+        sed -i -E '/^(# )?CONFIG_(KSU_SUSFS_ENABLE_LOG|LTO_|HZ(=|_(100|250|300|1000)([= ]|$))|ZRAM_BACKEND_LZ4([= ]|$)|ZRAM_DEF_COMP|TCP_CONG_(ADVANCED|CUBIC|BBR)([= ]|$)|DEFAULT_(BBR|CUBIC|TCP_CONG|FQ|FQ_CODEL|PFIFO_FAST|NET_SCH)([= ]|$)|NET_SCH_(FQ|DEFAULT)([= ]|$))/d' "$FRAG"
+        printf '%s\n' \
+          '# CONFIG_KSU_SUSFS_ENABLE_LOG is not set' \
+          'CONFIG_LTO_CLANG_THIN=y' \
+          '# CONFIG_LTO_NONE is not set' \
+          '# CONFIG_LTO_CLANG_FULL is not set' \
+          'CONFIG_HZ_300=y' \
+          '# CONFIG_HZ_250 is not set' \
+          'CONFIG_HZ=300' \
+          'CONFIG_ZRAM_BACKEND_LZ4=y' \
+          'CONFIG_ZRAM_DEF_COMP_LZ4=y' \
+          '# CONFIG_ZRAM_DEF_COMP_LZORLE is not set' \
+          'CONFIG_ZRAM_DEF_COMP="lz4"' \
+          'CONFIG_TCP_CONG_ADVANCED=y' \
+          'CONFIG_TCP_CONG_CUBIC=y' \
+          'CONFIG_TCP_CONG_BBR=y' \
+          'CONFIG_DEFAULT_BBR=y' \
+          '# CONFIG_DEFAULT_CUBIC is not set' \
+          'CONFIG_DEFAULT_TCP_CONG="bbr"' \
+          'CONFIG_NET_SCH_FQ=y' \
+          'CONFIG_NET_SCH_DEFAULT=y' \
+          'CONFIG_DEFAULT_FQ=y' \
+          '# CONFIG_DEFAULT_FQ_CODEL is not set' \
+          '# CONFIG_DEFAULT_PFIFO_FAST is not set' \
+          'CONFIG_DEFAULT_NET_SCH="fq"' >> "$FRAG"
+        echo "[+] Performance config upgrades written to $(pwd)/$FRAG"
+        tail -n 25 "$FRAG"
