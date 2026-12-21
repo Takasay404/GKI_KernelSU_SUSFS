@@ -57,6 +57,13 @@ runs:
         else
           echo "::warning title=build timestamp::$BUILD_CONFIG_FILE not present - Kleaf will stamp the build itself"
         fi
+        # Fix android16-6.12: drop rust_binder.ko from modules.bzl when Rust module is not built
+        if [ -f "common/modules.bzl" ]; then
+          if grep -q 'rust_binder\.ko' common/modules.bzl; then
+            sed -i '/rust_binder\.ko/d' common/modules.bzl
+            echo "[*] Removed rust_binder.ko from common/modules.bzl"
+          fi
+        fi
         PAGE_SIZE_FLAGS=()
         if [ "${{ inputs.page_size }}" = "16k" ]; then
           PAGE_SIZE_FLAGS+=(--page_size=16k)
