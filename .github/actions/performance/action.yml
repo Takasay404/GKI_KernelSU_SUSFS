@@ -92,11 +92,13 @@ runs:
           echo "::warning title=defconfig fragment::$FRAG belum ada saat performance/action.yml jalan — file dibuat baru (pastikan tidak ditimpa dengan '>' di step berikutnya)"
           touch "$FRAG"
         fi
-        sed -i -E '/^(# )?CONFIG_(KSU_SUSFS_ENABLE_LOG|LTO_|HZ(=|_(100|250|300|1000)([= ]|$))|ZRAM_BACKEND_LZ4([= ]|$)|ZRAM_DEF_COMP|TCP_CONG_(ADVANCED|CUBIC|BBR)([= ]|$)|DEFAULT_(BBR|CUBIC|TCP_CONG|FQ|FQ_CODEL|PFIFO_FAST|NET_SCH)([= ]|$)|NET_SCH_(FQ|DEFAULT)([= ]|$))/d' "$FRAG"
+        sed -i -E '/^(# )?CONFIG_(KSU_SUSFS_ENABLE_LOG|LTO_|GENDWARFKSYMS|GENKSYMS|HZ(=|_(100|250|300|1000)([= ]|$))|ZRAM_BACKEND_LZ4([= ]|$)|ZRAM_DEF_COMP|TCP_CONG_(ADVANCED|CUBIC|BBR)([= ]|$)|DEFAULT_(BBR|CUBIC|TCP_CONG|FQ|FQ_CODEL|PFIFO_FAST|NET_SCH)([= ]|$)|NET_SCH_(FQ|DEFAULT)([= ]|$))/d' "$FRAG"
         printf '%s\n' \
           '# CONFIG_KSU_SUSFS_ENABLE_LOG is not set' \
-          'CONFIG_LTO_CLANG_THIN=y' \
-          '# CONFIG_LTO_NONE is not set' \
+          '# CONFIG_LTO_CLANG_THIN is not set' \
+          'CONFIG_GENDWARFKSYMS=y' \
+          '# CONFIG_GENKSYMS is not set' \
+          'CONFIG_LTO_NONE=y' \
           '# CONFIG_LTO_CLANG_FULL is not set' \
           'CONFIG_HZ_300=y' \
           '# CONFIG_HZ_250 is not set' \

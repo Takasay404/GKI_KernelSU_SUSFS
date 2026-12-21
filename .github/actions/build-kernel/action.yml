@@ -78,8 +78,8 @@ runs:
         fi
         echo "--- Pre-flight $FRAG ---"
         grep -nE 'LTO|HZ|ZRAM|TCP_CONG|DEFAULT_BBR|NET_SCH|DEFAULT_FQ|SUSFS_ENABLE_LOG|DEBUG_INFO_BTF|LOCALVERSION' "$FRAG" || true
-        if grep -qE '^CONFIG_LTO_NONE=y|^# CONFIG_LTO_CLANG_THIN is not set' "$FRAG"; then
-          echo "ERROR: $FRAG memaksa LTO_NONE / mematikan LTO_CLANG_THIN (menimpa --lto=thin)" >&2
+        if grep -qE '^CONFIG_LTO_CLANG_THIN=y|^CONFIG_GENKSYMS=y' "$FRAG"; then
+          echo "ERROR: $FRAG mematikan GENDWARFKSYMS (wajib LTO_NONE untuk CRC stock android16-6.12)" >&2
           exit 1
         fi
         if [ -f "common/arch/arm64/configs/gki_defconfig" ]; then
@@ -87,7 +87,7 @@ runs:
           grep -nE 'CONFIG_LTO|CONFIG_HZ|CONFIG_ZRAM_DEF_COMP|CONFIG_TCP_CONG|CONFIG_NET_SCH_DEFAULT' common/arch/arm64/configs/gki_defconfig || true
         fi
         tools/bazel build \
-          --lto=thin \
+          --lto=none \
           --nokmi_symbol_list_strict_mode \
           "${PAGE_SIZE_FLAGS[@]}" \
           --defconfig_fragment=//common:wild_defconfig.fragment \
@@ -141,13 +141,14 @@ runs:
         fi
 
         echo "--- Gaming / Performance config audit ($CONFIG_FILE) ---"
-        grep -nE '^(# )?CONFIG_(LOCALVERSION|DEBUG_INFO_BTF|LTO_NONE|LTO_CLANG_THIN|LTO_CLANG_FULL|HZ_250|HZ_300|HZ|ZRAM_BACKEND_LZ4|ZRAM_DEF_COMP_LZ4|ZRAM_DEF_COMP|TCP_CONG_ADVANCED|TCP_CONG_BBR|DEFAULT_BBR|DEFAULT_TCP_CONG|NET_SCH_FQ|NET_SCH_DEFAULT|DEFAULT_FQ|DEFAULT_NET_SCH|KSU_SUSFS_ENABLE_LOG)([= ]|$)' "$CONFIG_FILE" || true
+        grep -nE '^(# )?CONFIG_(LOCALVERSION|DEBUG_INFO_BTF|LTO_NONE|LTO_CLANG_THIN|LTO_CLANG_FULL|GENDWARFKSYMS|GENKSYMS|HZ_250|HZ_300|HZ|ZRAM_BACKEND_LZ4|ZRAM_DEF_COMP_LZ4|ZRAM_DEF_COMP|TCP_CONG_ADVANCED|TCP_CONG_BBR|DEFAULT_BBR|DEFAULT_TCP_CONG|NET_SCH_FQ|NET_SCH_DEFAULT|DEFAULT_FQ|DEFAULT_NET_SCH|KSU_SUSFS_ENABLE_LOG)([= ]|$)' "$CONFIG_FILE" || true
 
         missing=0
         for want in \
           'CONFIG_LOCALVERSION="-4k"' \
           'CONFIG_DEBUG_INFO_BTF=y' \
-          'CONFIG_LTO_CLANG_THIN=y' \
+          'CONFIG_LTO_NONE=y' \
+          'CONFIG_GENDWARFKSYMS=y' \
           'CONFIG_HZ_300=y' \
           'CONFIG_HZ=300' \
           'CONFIG_ZRAM_BACKEND_LZ4=y' \
