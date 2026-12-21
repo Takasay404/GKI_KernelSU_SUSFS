@@ -57,12 +57,15 @@ runs:
         else
           echo "::warning title=build timestamp::$BUILD_CONFIG_FILE not present - Kleaf will stamp the build itself"
         fi
-        # Fix android16-6.12: drop rust_binder.ko from modules.bzl when Rust module is not built
+        # Fix android16-6.12: drop missing Rust/KUnit modules from modules.bzl
         if [ -f "common/modules.bzl" ]; then
-          if grep -q 'rust_binder\.ko' common/modules.bzl; then
-            sed -i '/rust_binder\.ko/d' common/modules.bzl
-            echo "[*] Removed rust_binder.ko from common/modules.bzl"
-          fi
+          for mod in 'rust_binder\.ko' 'wrapfd_kunit\.ko'; do
+            if grep -q "$mod" common/modules.bzl; then
+              sed -i "/$mod/d" common/modules.bzl
+              echo "[*] Removed $mod from common/modules.bzl"
+            fi
+          done
+          grep -n 'rust' common/modules.bzl || echo "[*] OK: tidak ada modul rust lain di common/modules.bzl"
         fi
         PAGE_SIZE_FLAGS=()
         if [ "${{ inputs.page_size }}" = "16k" ]; then
