@@ -71,6 +71,21 @@ runs:
         if [ "${{ inputs.page_size }}" = "16k" ]; then
           PAGE_SIZE_FLAGS+=(--page_size=16k)
         fi
+        FRAG="common/wild_defconfig.fragment"
+        if [ ! -f "$FRAG" ]; then
+          echo "ERROR: $FRAG tidak ditemukan (cek path/working-directory action pengisi fragment)" >&2
+          exit 1
+        fi
+        echo "--- Pre-flight $FRAG ---"
+        grep -nE 'LTO|HZ|ZRAM|TCP_CONG|DEFAULT_BBR|NET_SCH|DEFAULT_FQ|SUSFS_ENABLE_LOG|DEBUG_INFO_BTF|LOCALVERSION' "$FRAG" || true
+        if grep -qE '^CONFIG_LTO_NONE=y|^# CONFIG_LTO_CLANG_THIN is not set' "$FRAG"; then
+          echo "ERROR: $FRAG memaksa LTO_NONE / mematikan LTO_CLANG_THIN (menimpa --lto=thin)" >&2
+          exit 1
+        fi
+        if [ -f "common/arch/arm64/configs/gki_defconfig" ]; then
+          echo "--- Ref di common/arch/arm64/configs/gki_defconfig ---"
+          grep -nE 'CONFIG_LTO|CONFIG_HZ|CONFIG_ZRAM_DEF_COMP|CONFIG_TCP_CONG|CONFIG_NET_SCH_DEFAULT' common/arch/arm64/configs/gki_defconfig || true
+        fi
         tools/bazel build \
           --lto=thin \
           --nokmi_symbol_list_strict_mode \
@@ -95,8 +110,8 @@ runs:
           CONFIG_FILE="$(find bazel-bin/common /home/runner/out -maxdepth 4 -name .config -type f 2>/dev/null | head -n1 || true)"
         fi
         if [ -z "$CONFIG_FILE" ]; then
-          if [ "$PAGE_SIZE" != "16k" ]; then
-            echo "WARNING: no .config found; skipping page-size verification for 4k."
+          if [ "$PAGE_SIZE" != "16k" ] && [ -f "/home/runner/out/dist/Image" ]; then
+            echo "WARNING: no .config found; skipping verification for legacy 4k."
             exit 0
           fi
           echo "ERROR: could not locate the generated .config; page size cannot be verified." >&2
@@ -123,6 +138,40 @@ runs:
             echo "ERROR: CONFIG_KSU_SUSFS missing from final .config (root: $ROOT_IMPLEMENTATION, susfs ${SUSFS_COMMIT})" >&2
             exit 1
           fi
+        fi
+
+        echo "--- Gaming / Performance config audit ($CONFIG_FILE) ---"
+        grep -nE '^(# )?CONFIG_(LOCALVERSION|DEBUG_INFO_BTF|LTO_NONE|LTO_CLANG_THIN|LTO_CLANG_FULL|HZ_250|HZ_300|HZ|ZRAM_BACKEND_LZ4|ZRAM_DEF_COMP_LZ4|ZRAM_DEF_COMP|TCP_CONG_ADVANCED|TCP_CONG_BBR|DEFAULT_BBR|DEFAULT_TCP_CONG|NET_SCH_FQ|NET_SCH_DEFAULT|DEFAULT_FQ|DEFAULT_NET_SCH|KSU_SUSFS_ENABLE_LOG)([= ]|$)' "$CONFIG_FILE" || true
+
+        missing=0
+        for want in \
+          'CONFIG_LOCALVERSION="-4k"' \
+          'CONFIG_DEBUG_INFO_BTF=y' \
+          'CONFIG_LTO_CLANG_THIN=y' \
+          'CONFIG_HZ_300=y' \
+          'CONFIG_HZ=300' \
+          'CONFIG_ZRAM_BACKEND_LZ4=y' \
+          'CONFIG_ZRAM_DEF_COMP_LZ4=y' \
+          'CONFIG_ZRAM_DEF_COMP="lz4"' \
+          'CONFIG_TCP_CONG_ADVANCED=y' \
+          'CONFIG_TCP_CONG_BBR=y' \
+          'CONFIG_DEFAULT_BBR=y' \
+          'CONFIG_DEFAULT_TCP_CONG="bbr"' \
+          'CONFIG_NET_SCH_FQ=y' \
+          'CONFIG_NET_SCH_DEFAULT=y' \
+          'CONFIG_DEFAULT_FQ=y' \
+          'CONFIG_DEFAULT_NET_SCH="fq"'; do
+          if ! grep -qxF "$want" "$CONFIG_FILE"; then
+            echo "ERROR: missing exact line in .config: $want" >&2
+            missing=1
+          fi
+        done
+        if grep -qxF 'CONFIG_KSU_SUSFS_ENABLE_LOG=y' "$CONFIG_FILE"; then
+          echo "ERROR: CONFIG_KSU_SUSFS_ENABLE_LOG=y masih aktif (target: is not set)" >&2
+          missing=1
+        fi
+        if [ "$missing" -ne 0 ]; then
+          exit 1
         fi
 
         if [ "$PAGE_SIZE" = "16k" ]; then
