@@ -73,6 +73,7 @@ runs:
         fi
         tools/bazel build \
           --lto=thin \
+          --nokmi_symbol_list_strict_mode \
           "${PAGE_SIZE_FLAGS[@]}" \
           --defconfig_fragment=//common:wild_defconfig.fragment \
           //common:kernel_aarch64
