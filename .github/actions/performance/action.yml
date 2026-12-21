@@ -69,6 +69,13 @@ runs:
 
         echo "[+] Other patches applied"
 
+        # Fix SUSFS v2.4.0 build error when CONFIG_KSU_SUSFS_ENABLE_LOG is disabled:
+        # fs/susfs.c calls SUSFS_LOGI_RL() on lines 82 and 153 without a no-op stub.
+        if [ -f "fs/susfs.c" ] && grep -q "SUSFS_LOGI_RL(" "fs/susfs.c"; then
+          sed -i 's/SUSFS_LOGI_RL(/SUSFS_LOGI(/g' "fs/susfs.c"
+          echo "[+] Fixed SUSFS_LOGI_RL -> SUSFS_LOGI in fs/susfs.c"
+        fi
+
         # Performance defconfig upgrades (safe for GKI 6.12 ABI)
         FRAG="wild_defconfig.fragment"
         if [ -f "$FRAG" ]; then
